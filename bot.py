@@ -1,8 +1,12 @@
 import telebot
 import random
 
-# 1. ВСТАВЬ СВОЙ ТОКЕН ОТ BOTFATHER
-bot = telebot.TeleBot("9205701569:AAESCUHy3aFCWHy1h9bxN_986OqINn0YDw8")
+import os
+
+TOKEN = os.environ.get('BOT_TOKEN')
+if not TOKEN:
+    raise RuntimeError('Не задан BOT_TOKEN в переменных окружения')
+bot = telebot.TeleBot(TOKEN)
 
 # 2. ВСТАВЬ СВОЙ TELEGRAM ID (узнаешь, написав боту /myid)
 ADMIN_ID = 6746697824
