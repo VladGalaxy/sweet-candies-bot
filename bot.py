@@ -49,9 +49,16 @@ def admin_panel(message):
         return
     stats = f"📊 Всего участников: {len(users_db)}\n\n"
     for uid, data in users_db.items():
-        stats += f"👤 {data['name']}\nИнтересы: {', '.join(data['hobbies'])}\n\n"
+        name = data['name']
+        username = data.get('username')
+        # Выводим имя и юзернейм (если есть)
+        if username:
+            display_name = f"{name} (@{username})"
+        else:
+            display_name = name
+        stats += f"👤 {display_name}\nИнтересы: {', '.join(data['hobbies'])}\n\n"
     bot.send_message(message.chat.id, stats)
-    save_db(users_db)  # сохраняем на всякий случай
+    save_db(users_db)
 
 @bot.message_handler(commands=['start'])
 def start_message(message):
@@ -59,6 +66,8 @@ def start_message(message):
     # Сбрасываем анкету при каждом новом старте
     if user_id in users_db:
         del users_db[user_id]
+    
+    tg_username = message.from_user.username  # Юзернейм аккаунта Телеграма
     
     bot.send_message(user_id, "Привет! 👋 Меня зовут **Sweet Candies** (Сладкие конфетки) 🍬.\nЯ бот проекта «Своя среда».\nДавай найдем тебе напарника! Как тебя зовут?", parse_mode='Markdown')
     save_db(users_db)
@@ -72,7 +81,8 @@ def handle_text(message):
         return
 
     if user_id not in users_db:
-        users_db[user_id] = {"name": text, "hobbies": []}
+        tg_username = message.from_user.username
+        users_db[user_id] = {"name": text, "username": tg_username, "hobbies": []}
         hobbies_text = "\n".join([f"{k}. {v}" for k, v in hobbies_list.items()])
         bot.send_message(user_id, f"Приятно познакомиться, {text}! 😎\nВыбери увлечения (напиши цифры через запятую):\n\n{hobbies_text}")
         save_db(users_db)
@@ -102,3 +112,27 @@ def find_partner(current_user_id):
         if other_id == current_user_id:
             continue
         
+        matches = sum(1 for h in current_hobbies if h in other_data["hobbies"])
+                
+        if matches > max_matches:
+            max_matches = matches
+            best_matches = [other_data]
+        elif matches == max_matches and matches > 0:
+            best_matches.append(other_data)
+
+    if best_matches:
+        chosen_partner_data = random.choice(best_matches) 
+        partner_name = chosen_partner_data['name']
+        partner_username = chosen_partner_data.get('username')
+        
+        if partner_username:
+            partner_display = f"{partner_name} (@{partner_username})"
+        else:
+            partner_display = partner_name
+            
+        return f"🎯 Нашел! Твой напарник — {partner_display}. Вы совпали по {max_matches} интересам!"
+    else:
+        return "Пока никого с такими же интересами нет, но я тебя запомнил!"
+
+print("Бот Sweet Candies запущен...")
+bot.infinity_polling()
