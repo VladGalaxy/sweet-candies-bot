@@ -1,23 +1,39 @@
 import telebot
 import random
-
+import json
 import os
 
+# --- Настройки ---
 TOKEN = os.environ.get('BOT_TOKEN')
 if not TOKEN:
     raise RuntimeError('Не задан BOT_TOKEN в переменных окружения')
-bot = telebot.TeleBot(TOKEN)
 
-# 2. ВСТАВЬ СВОЙ TELEGRAM ID (узнаешь, написав боту /myid)
 ADMIN_ID = 6746697824
+DB_FILE = 'users_db.json'
 
-users_db = {}
+# --- Загрузка/сохранение базы ---
+def load_db():
+    if os.path.exists(DB_FILE):
+        try:
+            with open(DB_FILE, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+def save_db(data):
+    with open(DB_FILE, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+users_db = load_db()
 
 hobbies_list = {
     "1": "Настольные игры 🎲", "2": "Музыка 🎸", "3": "Киберспорт 🎮",
     "4": "Спорт ⚽", "5": "IT / Программирование 💻", "6": "Кино / Сериалы 🎬",
     "7": "Книги / Аниме 📚", "8": "Творчество 🎨"
 }
+
+bot = telebot.TeleBot(TOKEN)
 
 @bot.message_handler(commands=['myid'])
 def get_my_id(message):
@@ -35,15 +51,17 @@ def admin_panel(message):
     for uid, data in users_db.items():
         stats += f"👤 {data['name']}\nИнтересы: {', '.join(data['hobbies'])}\n\n"
     bot.send_message(message.chat.id, stats)
+    save_db(users_db)  # сохраняем на всякий случай
 
-# --- ОБНОВЛЕННЫЙ СТАРТ ---
 @bot.message_handler(commands=['start'])
 def start_message(message):
     user_id = message.chat.id
+    # Сбрасываем анкету при каждом новом старте
     if user_id in users_db:
         del users_db[user_id]
     
     bot.send_message(user_id, "Привет! 👋 Меня зовут **Sweet Candies** (Сладкие конфетки) 🍬.\nЯ бот проекта «Своя среда».\nДавай найдем тебе напарника! Как тебя зовут?", parse_mode='Markdown')
+    save_db(users_db)
 
 @bot.message_handler(content_types=['text'])
 def handle_text(message):
@@ -57,6 +75,7 @@ def handle_text(message):
         users_db[user_id] = {"name": text, "hobbies": []}
         hobbies_text = "\n".join([f"{k}. {v}" for k, v in hobbies_list.items()])
         bot.send_message(user_id, f"Приятно познакомиться, {text}! 😎\nВыбери увлечения (напиши цифры через запятую):\n\n{hobbies_text}")
+        save_db(users_db)
 
     elif len(users_db[user_id]["hobbies"]) == 0:
         chosen_nums = [n.strip() for n in text.replace(',', ' ').split()]
@@ -70,6 +89,7 @@ def handle_text(message):
             partner_info = find_partner(user_id)
             bot.send_message(user_id, partner_info)
             bot.send_message(user_id, "🗓 Наши главные встречи проходят по СРЕДАМ! Приходи!")
+            save_db(users_db)
         else:
             bot.send_message(user_id, "Ошибка. Введи цифры из списка (например: 1, 3, 5).")
 
@@ -82,19 +102,3 @@ def find_partner(current_user_id):
         if other_id == current_user_id:
             continue
         
-        matches = sum(1 for h in current_hobbies if h in other_data["hobbies"])
-                
-        if matches > max_matches:
-            max_matches = matches
-            best_matches = [other_data["name"]]
-        elif matches == max_matches and matches > 0:
-            best_matches.append(other_data["name"])
-
-    if best_matches:
-        chosen_partner = random.choice(best_matches) 
-        return f"🎯 Нашел! Твой напарник — {chosen_partner}. Вы совпали по {max_matches} интересам!"
-    else:
-        return "Пока никого с такими же интересами нет, но я тебя запомнил!"
-
-print("Бот Sweet Candies запущен...")
-bot.infinity_polling()
