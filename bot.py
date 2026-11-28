@@ -4,9 +4,13 @@ import json
 import os
 
 # --- Настройки ---
+# Бот возьмет токен из переменной окружения BOT_TOKEN.
+# При запуске в консоли введи команду: BOT_TOKEN="твой_токен" python bot.py
 TOKEN = os.environ.get('BOT_TOKEN')
 if not TOKEN:
-    raise RuntimeError('Не задан BOT_TOKEN в переменных окружения')
+    # Если переменная не задана, выведем ошибку и остановимся
+    print("Ошибка: Не задана переменная окружения BOT_TOKEN")
+    exit(1)
 
 ADMIN_ID = 6746697824
 DB_FILE = 'users_db.json'
@@ -51,7 +55,6 @@ def admin_panel(message):
     for uid, data in users_db.items():
         name = data['name']
         username = data.get('username')
-        # Выводим имя и юзернейм (если есть)
         if username:
             display_name = f"{name} (@{username})"
         else:
@@ -63,12 +66,10 @@ def admin_panel(message):
 @bot.message_handler(commands=['start'])
 def start_message(message):
     user_id = message.chat.id
-    # Сбрасываем анкету при каждом новом старте
     if user_id in users_db:
         del users_db[user_id]
     
-    tg_username = message.from_user.username  # Юзернейм аккаунта Телеграма
-    
+    tg_username = message.from_user.username
     bot.send_message(user_id, "Привет! 👋 Меня зовут **Sweet Candies** (Сладкие конфетки) 🍬.\nЯ бот проекта «Своя среда».\nДавай найдем тебе напарника! Как тебя зовут?", parse_mode='Markdown')
     save_db(users_db)
 
