@@ -1,8 +1,9 @@
 # ==========================================
-# Проект: Бот для общения (Chat bot)
+# Проект: Telegram-бот для общения (Chat bot)
 # Автор: VladGalaxy
-# Описание: Бот помогает найти общие интересы 
-# с другими людьми для дальнейшего общения.
+# Описание: Бот помогает находить людей с общими 
+# интересами для общения. Собирает базу, ищет 
+# напарников по совпадениям и отправляет уведомления.
 # ==========================================
 
 import telebot
@@ -10,17 +11,16 @@ import json
 import os
 
 # --- НАСТРОЙКИ ---
-# Вставь сюда свой токен от BotFather перед запуском
+# Внимание: Вставляй свой токен только локально для запуска!
 TOKEN = "ТВОЙ_ТОКЕН_ЗДЕСЬ"
-
-# Замени 123456789 на свой реальный Telegram ID без ""
-ADMIN_ID = "ТВОЙ ID ТЕЛЕГРАММ АККАУНТА"
+# Твой Telegram ID (узнать можно через команду /myid)
+ADMIN_ID = "ТВОЙ_ID_ЗДЕСЬ" 
 
 DB_FILE = 'users_db.json'
 
-# --- РАБОТА С БАЗОЙ ДАННЫХ (JSON) ---
+# --- РАБОТА С БАЗОЙ ДАННЫХ ---
 def load_db():
-    """Загружает базу данных пользователей из файла."""
+    """Загружает базу данных из JSON файла."""
     if os.path.exists(DB_FILE):
         try:
             with open(DB_FILE, 'r', encoding='utf-8') as f:
@@ -30,32 +30,28 @@ def load_db():
     return {}
 
 def save_db(data):
-    """Сохраняет базу данных пользователей в файл."""
+    """Сохраняет базу данных в JSON файл."""
     with open(DB_FILE, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
-# Загружаем базу при старте
 users_db = load_db()
 
-# --- СПРАВОЧНИКИ ---
-# Список увлечений (8 пунктов)
+# --- СПРАВОЧНИКИ ИНТЕРЕСОВ ---
 hobbies_list = {
     "1": "Настольные игры 🎲", "2": "Музыка 🎸", "3": "Киберспорт 🎮",
     "4": "Спорт ⚽", "5": "IT / Программирование 💻", "6": "Кино / Сериалы / Аниме 🎬",
     "7": "Книги 📚", "8": "Творчество 🎨"
 }
 
-# Жанры для уточнения
 music_genres = ["Рок", "Поп", "Хип-хоп", "Классика", "Электронная", "Меломан"]
-book_genres = ["Фантастика", "Детектив", "Романтика", "Фэнтези", "Научпоп"]
+book_genres = ["Фантастика", "Детектив", "Романтика", "Фэнтези", "Научпоп", "Фантики про Подоляко В.В."]
 
-# Инициализация бота
 bot = telebot.TeleBot(TOKEN)
 
-# --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ---
+# --- ЛОГИКА БОТА ---
 
 def notify_existing_users(new_user_id):
-    """Отправляет уведомления старым пользователям, если у них есть совпадения с новичком."""
+    """Отправляет уведомления пользователям, если у них есть совпадения с новичком."""
     new_user_data = users_db[new_user_id]
     new_hobbies = new_user_data.get("hobbies", [])
     new_name = new_user_data.get("name")
@@ -68,28 +64,25 @@ def notify_existing_users(new_user_id):
             continue
             
         other_hobbies = data.get("hobbies", [])
-        
-        # Ищем пересечения интересов
         matched_hobbies = [h for h in new_hobbies if h in other_hobbies]
         
         if matched_hobbies:
             matched_str = ", ".join(matched_hobbies)
             text = (
-                f"🎉 **Появился новый человек с такими же интересами!**\n\n"
+                f"🎉 Появился новый человек с такими же интересами!\n\n"
                 f"👤 Имя: {display_name}\n"
                 f"🎯 Совпало: {matched_str}\n\n"
                 f"Напиши ему, чтобы пообщаться!"
             )
             try:
-                bot.send_message(uid, text, parse_mode='Markdown')
+                bot.send_message(uid, text)
             except Exception:
-                pass # Если пользователь заблокировал бота
+                pass
 
 def process_next_hobby(user_id):
-    """Обрабатывает очередь выбранных увлечений (нужно для уточнения жанров)."""
+    """Обрабатывает очередь увлечений для уточнения жанров."""
     pending = users_db[user_id].get("pending_hobbies", [])
     
-    # Если очередь пуста - регистрация завершена
     if not pending:
         users_db[user_id]["pending_hobbies"] = []
         bot.send_message(user_id, f"Отлично! Твои интересы: {', '.join(users_db[user_id]['hobbies'])}.")
@@ -100,11 +93,9 @@ def process_next_hobby(user_id):
         notify_existing_users(user_id)
         return
 
-    # Берем следующее увлечение из очереди
     current_hobby_id = pending.pop(0)
     users_db[user_id]["pending_hobbies"] = pending
     
-    # Если выбрана Музыка (2) или Книги (7) - спрашиваем жанр
     if current_hobby_id in ["2", "7"]:
         users_db[user_id]["current_hobby_id"] = current_hobby_id
         users_db[user_id]["awaiting_genre"] = True
@@ -112,10 +103,9 @@ def process_next_hobby(user_id):
         genres_text = "\n".join([f"{i+1}. {g}" for i, g in enumerate(genres)])
         
         hobby_name = hobbies_list[current_hobby_id]
-        bot.send_message(user_id, f"Выбрал(а) **{hobby_name}**. Уточни жанр (напиши цифру):\n{genres_text}", parse_mode='Markdown')
+        bot.send_message(user_id, f"Выбрал(а) {hobby_name}. Уточни жанр (напиши цифру):\n{genres_text}")
         save_db(users_db)
     else:
-        # Если жанр не нужен - просто сохраняем и идем к следующему
         users_db[user_id]["hobbies"].append(hobbies_list[current_hobby_id])
         save_db(users_db)
         process_next_hobby(user_id)
@@ -138,7 +128,6 @@ def find_partner(current_user_id):
     if not candidates:
         return "Пока никого с такими же интересами нет, но я записал тебя в базу!"
 
-    # Сортируем по количеству совпадений (от большего к меньшему)
     candidates.sort(key=lambda x: -len(x[1]))
     
     result_text = f"🎯 Нашел {len(candidates)} человек(а):\n\n"
@@ -154,34 +143,80 @@ def find_partner(current_user_id):
     
     return result_text + "Выбирай любого из списка! 👆"
 
-
 # --- ОБРАБОТЧИКИ КОМАНД ---
 
 @bot.message_handler(commands=['start'])
 def start_message(message):
-    """Обработка команды /start (сброс анкеты и начало регистрации)."""
-    user_id = message.chat.id
+    """Начало работы, сброс анкеты и ввод имени."""
+    user_id = str(message.chat.id) 
     if user_id in users_db:
         del users_db[user_id]
     
-    bot.send_message(user_id, "Привет! 👋 Я **Chat bot**.\nЯ помогаю находить людей с общими интересами для общения. Как тебя зовут?", parse_mode='Markdown')
+    bot.send_message(user_id, "Привет! 👋 Я Chat bot.\nЯ помогаю находить людей с общими интересами для общения. Как тебя зовут?")
     save_db(users_db)
 
 @bot.message_handler(commands=['myid'])
 def get_my_id(message):
-    """Вспомогательная команда для получения ID пользователя."""
+    """Помощь в получении своего Telegram ID."""
     bot.send_message(message.chat.id, f"Твой ID: {message.chat.id}")
+
+# --- АДМИН-КОМАНДЫ ---
+
+@bot.message_handler(commands=['all'])
+def send_to_all(message):
+    """Рассылка сообщения всем пользователям (только для админа)."""
+    if str(message.chat.id) != ADMIN_ID:
+        return
+    
+    parts = message.text.split(' ', 1)
+    if len(parts) < 2:
+        bot.reply_to(message, "❌ Напиши текст после команды. Пример: /all Всем привет!")
+        return
+        
+    text_to_send = parts[1]
+    sent_count = 0
+    
+    for uid in users_db.keys():
+        try:
+            bot.send_message(uid, text_to_send)
+            sent_count += 1
+        except Exception:
+            pass
+            
+    bot.reply_to(message, f"✅ Рассылка завершена. Доставлено {sent_count} пользователям.")
+
+@bot.message_handler(commands=['msg'])
+def send_private_message(message):
+    """Личное сообщение конкретному пользователю (только для админа)."""
+    if str(message.chat.id) != ADMIN_ID:
+        return
+    
+    parts = message.text.split(' ', 2)
+    if len(parts) < 3:
+        bot.reply_to(message, "❌ Неверный формат. Используй: /msg [ID] [Текст]")
+        return
+
+    target_id_str = parts[1]
+    text_to_send = parts[2]
+
+    try:
+        target_id = int(target_id_str)
+        bot.send_message(target_id, text_to_send)
+        bot.reply_to(message, f"✅ Сообщение отправлено пользователю с ID {target_id}")
+    except ValueError:
+        bot.reply_to(message, "❌ Ошибка: ID должен быть числом.")
+    except Exception:
+        bot.reply_to(message, f"❌ Не удалось отправить. Возможно, пользователь заблокировал бота.")
 
 @bot.message_handler(commands=['admin'])
 def admin_panel(message):
-    """Панель администратора: просмотр, удаление одного или очистка всей базы."""
-    if message.chat.id != ADMIN_ID:
+    """Панель администратора: просмотр базы и удаление."""
+    if str(message.chat.id) != ADMIN_ID:
         bot.send_message(message.chat.id, "У тебя нет прав администратора.")
         return
 
     text_parts = message.text.split()
 
-    # Очистка всей базы (/admin clear)
     if len(text_parts) > 1 and text_parts[1].lower() == 'clear':
         users_db.clear()
         if os.path.exists(DB_FILE):
@@ -189,19 +224,19 @@ def admin_panel(message):
         bot.send_message(message.chat.id, "🗑 База данных полностью очищена!")
         return
 
-    # Удаление одного пользователя (/admin del ID)
     if len(text_parts) > 2 and text_parts[1].lower() == 'del':
-        del_id = text_parts[2]
-        if del_id in users_db:
-            name = users_db[del_id].get('name', 'Неизвестный')
-            del users_db[del_id]
+        raw_id = text_parts[2]
+        clean_id = "".join(filter(str.isdigit, raw_id))
+        
+        if clean_id in users_db:
+            name = users_db[clean_id].get('name', 'Неизвестный')
+            del users_db[clean_id]
             save_db(users_db)
-            bot.send_message(message.chat.id, f"✅ Пользователь {name} (ID: {del_id}) удален.")
+            bot.send_message(message.chat.id, f"✅ Пользователь {name} (ID: {clean_id}) успешно удален из базы.")
         else:
-            bot.send_message(message.chat.id, "❌ Пользователь с таким ID не найден.")
+            bot.send_message(message.chat.id, f"❌ Пользователь с ID '{clean_id}' не найден.")
         return
 
-    # Просмотр базы (просто /admin)
     if not users_db:
         bot.send_message(message.chat.id, "База пуста.")
         return
@@ -216,19 +251,18 @@ def admin_panel(message):
     
     bot.send_message(message.chat.id, stats)
 
-
-# --- ОБРАБОТЧИК ТЕКСТОВЫХ СООБЩЕНИЙ ---
+# --- ОБРАБОТЧИК ТЕКСТА ---
 
 @bot.message_handler(content_types=['text'])
 def handle_text(message):
-    """Обработка всех текстовых сообщений (пошаговая регистрация)."""
-    user_id = message.chat.id
+    """Обработка шагов регистрации."""
+    user_id = str(message.chat.id) 
     text = message.text.strip()
 
     if text.startswith('/'):
         return
 
-    # Этап 1: Ввод имени
+    # Шаг 1: Ввод имени
     if user_id not in users_db or 'name' not in users_db[user_id]:
         users_db[user_id] = {"name": text, "username": message.from_user.username, 
                              "hobbies": [], "awaiting_genre": False,
@@ -239,7 +273,7 @@ def handle_text(message):
         bot.send_message(user_id, f"Привет, {text}! 😎\nВыбери свои увлечения (напиши цифры через запятую):\n\n{hobbies_text}")
         return
 
-    # Этап 2: Уточнение жанра (если выпало ожидание)
+    # Шаг 2: Ввод жанра
     elif users_db[user_id].get("awaiting_genre"):
         hobby_id = users_db[user_id]["current_hobby_id"]
         genres = music_genres if hobby_id == "2" else book_genres
@@ -258,7 +292,7 @@ def handle_text(message):
             bot.send_message(user_id, "Ошибка. Напиши цифру из списка выше.")
         return
 
-    # Этап 3: Первичный ввод списка хобби
+    # Шаг 3: Ввод списка хобби
     elif len(users_db[user_id].get("hobbies", [])) == 0 and not users_db[user_id].get("pending_hobbies"):
         chosen_nums = [n.strip() for n in text.replace(',', ' ').split()]
         valid_hobbies = [num for num in chosen_nums if num in hobbies_list]
@@ -273,7 +307,11 @@ def handle_text(message):
         process_next_hobby(user_id)
         return
 
-# --- ЗАПУСК БОТА ---
+    # Если пользователь уже в базе
+    else:
+        bot.send_message(user_id, "Ты уже в базе! Напиши /start, если хочешь заполнить анкету заново.")
+
+# --- ЗАПУСК ---
 if __name__ == '__main__':
     print("Chat bot запущен...")
     bot.infinity_polling()
